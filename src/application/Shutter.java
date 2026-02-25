@@ -4249,41 +4249,41 @@ public class Shutter {
 
 									try {
 
-										if (System.getProperty("os.name").contains("Windows"))										
+										String currentSystem = System.getProperty("os.name");
+										if (currentSystem.contains("Windows"))
 										{
-											if (FFMPEG.hasNvidiaGPU)											
+											if (arch.equals("arm64"))
 											{
-												FFMPEG.hwaccel(
-														"-f lavfi -i nullsrc -frames:v 1 -c:v av1_nvenc -b:v 5000k -s 640x360 -f null -"
-																+ '"');
-	
-												if (FFMPEG.error == false)
+												if (FFMPEG.isSupportCodec("av1_mf"))
+													graphicsAccel.add("Media Foundation");
+											}
+											else
+											{
+												if (FFMPEG.isSupportCodec("av1_nvenc"))
 													graphicsAccel.add("Nvidia NVENC");
-											}
-
-											if (FFMPEG.hasIntelGPU)
-											{
-												FFMPEG.hwaccel(
-														"-f lavfi -i nullsrc -frames:v 1 -c:v av1_qsv -b:v 5000k -s 640x360 -f null -" + '"');
-	
-												if (FFMPEG.error == false)
+												if (FFMPEG.isSupportCodec("av1_qsv"))
 													graphicsAccel.add("Intel Quick Sync");
-											}
-
-											if (FFMPEG.hasAMDGPU)
-											{
-												FFMPEG.hwaccel(
-														"-f lavfi -i nullsrc -frames:v 1 -c:v av1_amf -b:v 5000k -s 640x360 -f null -" + '"');
-	
-												if (FFMPEG.error == false)
+												if (FFMPEG.isSupportCodec("av1_amf"))
 													graphicsAccel.add("AMD AMF Encoder");
+												if (FFMPEG.isSupportCodec("av1_vulkan"))
+													graphicsAccel.add("Vulkan Video");
 											}
-											
-										} else if (System.getProperty("os.name").contains("Mac"))
+										}
+										else if (currentSystem.contains("Linux")) {
+											if (FFMPEG.isSupportCodec("av1_nvenc"))
+												graphicsAccel.add("Nvidia NVENC");
+											if (FFMPEG.isSupportCodec("av1_vaapi"))
+												graphicsAccel.add("VAAPI");
+											if (FFMPEG.isSupportCodec("av1_qsv"))
+												graphicsAccel.add("Intel Quick Sync");
+											if (FFMPEG.isSupportCodec("av1_amf"))
+												graphicsAccel.add("AMD AMF Encoder");
+											if (FFMPEG.isSupportCodec("av1_vulkan"))
+												graphicsAccel.add("Vulkan Video");
+										}
+										else if (currentSystem.contains("Mac"))
 										{
-											FFMPEG.hwaccel("-f lavfi -i nullsrc -frames:v 1 -c:v av1_videotoolbox -b:v 5000k -s 640x360 -f null -");
-
-											if (FFMPEG.error == false)
+											if (FFMPEG.isSupportCodec("av1_videotoolbox"))
 												graphicsAccel.add("OSX VideoToolbox");
 										}
 
@@ -4301,8 +4301,7 @@ public class Shutter {
 											Utils.hwaccel = "";
 										}
 
-									} catch (Exception e) {
-									}
+									} catch (Exception e) { }
 
 									if (comboAccel.getItemCount() > 1)
 										comboAccel.setEnabled(true);
@@ -19379,10 +19378,7 @@ public class Shutter {
 		statusBar.add(lblGpuDecoding);
 		
 		// GPU decoding
-		if (System.getProperty("os.name").contains("Windows"))
-			FFMPEG.hwaccel("-hwaccels" + '"');
-		else
-			FFMPEG.hwaccel("-hwaccels");
+		FFMPEG.hwaccel();
 
 		do {
 			try {
@@ -21466,49 +21462,43 @@ public class Shutter {
 								if (action && System.getProperty("os.name").contains("Windows") && "FFV1".equals(function)) 
 								{
 									Thread hwaccel = new Thread(new Runnable()
-									{							  
+									{
 										@Override
 										public void run()
-										{								  
-										  comboAccel.setEnabled(false);
-										  comboAccel.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-										  
-										  try {
-										  
-												if (FFMPEG.GPUCount > 1) //GPU 0 is always the integrated, GPU 1 is AMD or Nvidia or Intel which should be much faster
-												{
-													FFMPEG.hwaccel("-init_hw_device vulkan=gpu:1 -f lavfi -i nullsrc -frames:v 1 -c:v ffv1_vulkan -level 3 -vf format=nv12,hwupload -f null -" + '"');
-												}
-												else
-													FFMPEG.hwaccel("-init_hw_device vulkan=gpu:0 -f lavfi -i nullsrc -frames:v 1 -c:v ffv1_vulkan -level 3 -vf format=nv12,hwupload -f null -" + '"');
-												
-												if (FFMPEG.error == false)
+										{
+											comboAccel.setEnabled(false);
+											comboAccel.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+											
+											try {
+
+												if (FFMPEG.isSupportCodec("ffv1_vulkan"))
 													graphicsAccel.add("Vulkan Video");
-											  
+
 												int index = comboAccel.getSelectedIndex();
+
 												comboAccel.setModel(new DefaultComboBoxModel(graphicsAccel.toArray()));
-											  
+
 												if (index <= comboAccel.getModel().getSize())
 													comboAccel.setSelectedIndex(index);
-											  
+
 												//load hwaccel value after checking gpu capabilities
 												if (Utils.loadEncFile != null && Utils.hwaccel != "")
 												{
 													comboAccel.setSelectedItem(Utils.hwaccel);
 													Utils.hwaccel = "";
 												}
-									  
-										  } catch (Exception e) {}
-									  
-										  if (comboAccel.getItemCount() > 1)
-											  comboAccel.setEnabled(true);
-									  
-										  comboAccel.setCursor(Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));										  
-								  		}
-								  
-							  		});
+
+											} catch (Exception e) {}
+
+											if (comboAccel.getItemCount() > 1)
+												comboAccel.setEnabled(true);
+
+											comboAccel.setCursor(Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));
+										}
+
+									});
 									hwaccel.start();
-							  	}							 
+								}
 
 								// grpSetAudio
 								grpSetAudio.removeAll();
@@ -21930,9 +21920,7 @@ public class Shutter {
 											&& System.getProperty("os.name").contains("Mac")
 											&& arch.equals("arm64"))
 											{
-												FFMPEG.hwaccel("-f lavfi -i nullsrc -frames:v 1 -c:v prores_videotoolbox -s 640x360 -f null -");
-
-												if (FFMPEG.error == false)
+												if (FFMPEG.isSupportCodec("prores_videotoolbox"))
 													graphicsAccel.add("OSX VideoToolbox");
 
 												int index = comboAccel.getSelectedIndex();
@@ -22322,107 +22310,63 @@ public class Shutter {
 											comboAccel.setEnabled(false);
 											comboAccel.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
 
-											String codec = "h264";
-											if ("H.265".equals(comboFonctions.getSelectedItem().toString())) {
+											String selectedCodec = comboFonctions.getSelectedItem().toString();
+											String codec = null;
+											if (selectedCodec == "H.264") {
+												codec = "h264";
+											} else if (selectedCodec == "H.265") {
 												codec = "hevc";
-											} else if ("H.266".equals(comboFonctions.getSelectedItem().toString())) {
+											} else if (selectedCodec == "H.266") {
 												codec = "vvc";
+											} else {
+												codec = "h264";
 											}
 
 											try {
 
-												// Accélération graphique Windows
-												if (System.getProperty("os.name").contains("Windows")) {
-
+												String currentSystem = System.getProperty("os.name");
+												if (currentSystem.contains("Windows"))
+												{
 													if (arch.equals("arm64"))
 													{
-														FFMPEG.hwaccel("-f lavfi -i nullsrc -frames:v 1 -c:v " + codec
-																+ "_mf -b:v 5000k -s 640x360 -f null -" + '"');
-
-														if (FFMPEG.error == false)
+														if (FFMPEG.isSupportCodec(codec + "_mf"))
 															graphicsAccel.add("Media Foundation");
-														
 													}
 													else
 													{
-														if (FFMPEG.hasNvidiaGPU)
-														{
-															FFMPEG.hwaccel("-f lavfi -i nullsrc -frames:v 1 -c:v " + codec
-																	+ "_nvenc -b:v 5000k -b_ref_mode 0 -s 640x360 -f null -" + '"');
-	
-															if (FFMPEG.error == false)
-																graphicsAccel.add("Nvidia NVENC");
-														}
-
-														if (FFMPEG.hasIntelGPU)
-														{
-															FFMPEG.hwaccel("-f lavfi -i nullsrc -frames:v 1 -c:v " + codec
-																	+ "_qsv -b:v 5000k -s 640x360 -f null -" + '"');
-	
-															if (FFMPEG.error == false)
-																graphicsAccel.add("Intel Quick Sync");
-														}
-
-														if (FFMPEG.hasAMDGPU)
-														{
-															FFMPEG.hwaccel("-f lavfi -i nullsrc -frames:v 1 -c:v " + codec
-																	+ "_amf -b:v 5000k -s 640x360 -f null -" + '"');
-	
-															if (FFMPEG.error == false)
-																graphicsAccel.add("AMD AMF Encoder");
-														}
-
-														
-														if (FFMPEG.GPUCount > 1) //GPU 0 is always the integrated, GPU 1 is AMD or Nvidia or Intel which should be much faster
-														{
-															FFMPEG.hwaccel("-init_hw_device vulkan=gpu:1 -f lavfi -i nullsrc -frames:v 1 -c:v " + codec + "_vulkan -b:v 5000k -vf format=nv12,hwupload -f null -" + '"');
-														}
-														else
-															FFMPEG.hwaccel("-init_hw_device vulkan=gpu:0 -f lavfi -i nullsrc -frames:v 1 -c:v " + codec + "_vulkan -b:v 5000k -vf format=nv12,hwupload -f null -" + '"');
-														
-														if (FFMPEG.error == false)
+														if (FFMPEG.isSupportCodec(codec + "_nvenc"))
+															graphicsAccel.add("Nvidia NVENC");
+														if (FFMPEG.isSupportCodec(codec + "_qsv"))
+															graphicsAccel.add("Intel Quick Sync");
+														if (FFMPEG.isSupportCodec(codec + "_amf"))
+															graphicsAccel.add("AMD AMF Encoder");
+														if (FFMPEG.isSupportCodec(codec + "_vulkan"))
 															graphicsAccel.add("Vulkan Video");
-
-														/*
-														 * if (codec == "hevc") {
-														 * FFMPEG.hwaccel("-f lavfi -i nullsrc -frames:v 1 -c:v " + codec +
-														 * "_d3d12va -b:v 5000k -s 640x360 -f null -" + '"');
-														 * 
-														 * if (FFMPEG.error == false) graphicsAccel.add("D3D12VA"); }
-														 */
 													}
-												} else if (System.getProperty("os.name").contains("Linux")) {
-													FFMPEG.hwaccel("-f lavfi -i nullsrc -frames:v 1 -c:v " + codec
-															+ "_nvenc -b:v 5000k -s 640x360 -f null -");
-
-													if (FFMPEG.error == false)
+												}
+												else if (currentSystem.contains("Linux"))
+												{
+													if (FFMPEG.isSupportCodec(codec + "_nvenc"))
 														graphicsAccel.add("Nvidia NVENC");
-
-													FFMPEG.hwaccel("-f lavfi -i nullsrc -frames:v 1 -c:v " + codec
-															+ "_vaapi -b:v 5000k -s 640x360 -f null -");
-
-													if (FFMPEG.error == false)
+													if (FFMPEG.isSupportCodec(codec + "_vaapi"))
 														graphicsAccel.add("VAAPI");
-
-													if (comboFonctions.getSelectedItem().toString().equals("H.264")) {
-														FFMPEG.hwaccel("-f lavfi -i nullsrc -frames:v 1 -c:v " + codec
-																+ "_v4l2m2m -b:v 5000k -s 640x360 -f null -");
-
-														if (FFMPEG.error == false)
+													if (FFMPEG.isSupportCodec(codec + "_qsv"))
+														graphicsAccel.add("Intel Quick Sync");
+													if (FFMPEG.isSupportCodec(codec + "_amf"))
+														graphicsAccel.add("AMD AMF Encoder");
+													if (FFMPEG.isSupportCodec(codec + "_vulkan"))
+														graphicsAccel.add("Vulkan Video");
+													
+													if (codec == "h264") {
+														if (FFMPEG.isSupportCodec(codec + "_v4l2m2m"))
 															graphicsAccel.add("V4L2 M2M");
-
-														FFMPEG.hwaccel("-f lavfi -i nullsrc -frames:v 1 -c:v " + codec
-																+ "_omx -b:v 5000k -s 640x360 -f null -");
-
-														if (FFMPEG.error == false)
+														if (FFMPEG.isSupportCodec(codec + "_omx"))
 															graphicsAccel.add("OpenMAX");
 													}
-												} else // Accélération graphique Mac
+												}
+												else if (currentSystem.contains("Mac"))
 												{
-													FFMPEG.hwaccel("-f lavfi -i nullsrc -frames:v 1 -c:v " + codec
-															+ "_videotoolbox -b:v 5000k -s 640x360 -f null -");
-
-													if (FFMPEG.error == false)
+													if (FFMPEG.isSupportCodec(codec + "_videotoolbox"))
 														graphicsAccel.add("OSX VideoToolbox");
 												}
 
@@ -22439,8 +22383,7 @@ public class Shutter {
 													Utils.hwaccel = "";
 												}
 
-											} catch (Exception e) {
-											}
+											} catch (Exception e) { }
 
 											if (comboAccel.getItemCount() > 1)
 												comboAccel.setEnabled(true);
@@ -23091,81 +23034,71 @@ public class Shutter {
 
 											try {
 
-												if ("VP9".equals(comboFonctions.getSelectedItem().toString()))
+												String selectedCodec = comboFonctions.getSelectedItem().toString();
+												String currentSystem = System.getProperty("os.name");
+												if (selectedCodec == "VP8")
 												{
-													if (System.getProperty("os.name").contains("Windows"))
+													if (currentSystem.contains("Windows"))
 													{
-														if (FFMPEG.hasIntelGPU)
-														{
-															FFMPEG.hwaccel("-f lavfi -i nullsrc -frames:v 1 -c:v vp9_qsv -b:v 5000k -s 640x360 -f null -" + '"');
-	
-															if (FFMPEG.error == false)
-																graphicsAccel.add("Intel Quick Sync");
-														}
-														
+														if (FFMPEG.isSupportCodec("vp8_qsv"))
+															graphicsAccel.add("Intel Quick Sync");
 													}
-													else if (System.getProperty("os.name").contains("Linux"))
+													else if (currentSystem.contains("Linux"))
 													{
-														FFMPEG.hwaccel("-f lavfi -i nullsrc -frames:v 1 -c:v vp9_vaapi -b:v 5000k -s 640x360 -f null -");
-
-														if (FFMPEG.error == false)
+														if (FFMPEG.isSupportCodec("vp8_vaapi"))
 															graphicsAccel.add("VAAPI");
 													}
 												}
-												else if ("AV1".equals(comboFonctions.getSelectedItem().toString()))
+												else if (selectedCodec == "VP9")
 												{
-													if (System.getProperty("os.name").contains("Windows"))
+													if (currentSystem.contains("Windows"))
+													{
+														if (FFMPEG.isSupportCodec("vp9_qsv"))
+															graphicsAccel.add("Intel Quick Sync");
+													}
+													else if (currentSystem.contains("Linux"))
+													{
+														if (FFMPEG.isSupportCodec("vp9_vaapi"))
+															graphicsAccel.add("VAAPI");
+													}
+												}
+												else if (selectedCodec == "AV1")
+												{
+													if (currentSystem.contains("Windows"))
 													{
 														if (arch.equals("arm64"))
 														{
-															FFMPEG.hwaccel(
-																	"-f lavfi -i nullsrc -frames:v 1 -c:v av1_mf -b:v 5000k -s 640x360 -f null -"
-																			+ '"');
-
-															if (FFMPEG.error == false)
+															if (FFMPEG.isSupportCodec("av1_mf"))
 																graphicsAccel.add("Media Foundation");
 														}
 														else
 														{
-															FFMPEG.hwaccel(
-																	"-f lavfi -i nullsrc -frames:v 1 -c:v av1_nvenc -b:v 5000k -s 640x360 -f null -"
-																			+ '"');
-
-															if (FFMPEG.error == false)
+															if (FFMPEG.isSupportCodec("av1_nvenc"))
 																graphicsAccel.add("Nvidia NVENC");
-
-															FFMPEG.hwaccel(
-																	"-f lavfi -i nullsrc -frames:v 1 -c:v av1_qsv -b:v 5000k -s 640x360 -f null -"
-																			+ '"');
-
-															if (FFMPEG.error == false)
+															if (FFMPEG.isSupportCodec("av1_qsv"))
 																graphicsAccel.add("Intel Quick Sync");
-
-															FFMPEG.hwaccel(
-																	"-f lavfi -i nullsrc -frames:v 1 -c:v av1_amf -b:v 5000k -s 640x360 -f null -"
-																			+ '"');
-
-															if (FFMPEG.error == false)
+															if (FFMPEG.isSupportCodec("av1_amf"))
 																graphicsAccel.add("AMD AMF Encoder");
-															
-															
-															if (FFMPEG.GPUCount > 1) //GPU 0 is always the integrated, GPU 1 is AMD or Nvidia or Intel which should be much faster
-															{
-																FFMPEG.hwaccel("-init_hw_device vulkan=gpu:1 -f lavfi -i nullsrc -frames:v 1 -c:v av1_vulkan -b:v 5000k -vf format=nv12,hwupload -f null -" + '"');
-															}
-															else
-																FFMPEG.hwaccel("-init_hw_device vulkan=gpu:0 -f lavfi -i nullsrc -frames:v 1 -c:v av1_vulkan -b:v 5000k -vf format=nv12,hwupload -f null -" + '"');
-															
-															if (FFMPEG.error == false)
+															if (FFMPEG.isSupportCodec("av1_vulkan"))
 																graphicsAccel.add("Vulkan Video");
 														}
 													}
-													else if (System.getProperty("os.name").contains("Mac"))
+													else if (currentSystem.contains("Linux"))
 													{
-														FFMPEG.hwaccel(
-																"-f lavfi -i nullsrc -frames:v 1 -c:v av1_videotoolbox -b:v 5000k -s 640x360 -f null -");
-
-														if (FFMPEG.error == false)
+														if (FFMPEG.isSupportCodec("av1_nvenc"))
+															graphicsAccel.add("Nvidia NVENC");
+														if (FFMPEG.isSupportCodec("av1_vaapi"))
+															graphicsAccel.add("VAAPI");
+														if (FFMPEG.isSupportCodec("av1_qsv"))
+															graphicsAccel.add("Intel Quick Sync");
+														if (FFMPEG.isSupportCodec("av1_amf"))
+															graphicsAccel.add("AMD AMF Encoder");
+														if (FFMPEG.isSupportCodec("av1_vulkan"))
+															graphicsAccel.add("Vulkan Video");
+													}
+													else if (currentSystem.contains("Mac"))
+													{
+														if (FFMPEG.isSupportCodec("av1_videotoolbox"))
 															graphicsAccel.add("OSX VideoToolbox");
 													}
 												}
@@ -23183,8 +23116,7 @@ public class Shutter {
 													Utils.hwaccel = "";
 												}
 
-											} catch (Exception e) {
-											}
+											} catch (Exception e) { }
 
 											if (comboAccel.getItemCount() > 1)
 												comboAccel.setEnabled(true);

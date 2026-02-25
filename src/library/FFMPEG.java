@@ -1040,63 +1040,39 @@ public static StringBuilder errorLog = new StringBuilder();
 			error = true;
 		}								
 	}
+
+	public static void hwaccel() {
 		
-	public static void hwaccel(final String cmd) {
-		
-		error = false;	
+		error = false;
 		isRunning = true;
 
 		try {
-			
+
+			String command = "-strict " + Settings.comboStrict.getSelectedItem() + " -hide_banner -hwaccels";
 			ProcessBuilder processFFMPEG;
 			if (System.getProperty("os.name").contains("Windows"))
-			{							
-				processFFMPEG = new ProcessBuilder('"' + PathToFFMPEG + '"' + " -strict " + Settings.comboStrict.getSelectedItem() + " -hide_banner " + cmd.replace("PathToFFMPEG", PathToFFMPEG));
-				process = processFFMPEG.start();
-			}
+				processFFMPEG = new ProcessBuilder('"' + PathToFFMPEG + '"' + " " + command);
 			else
-			{
-				processFFMPEG = new ProcessBuilder("/bin/bash", "-c" , PathToFFMPEG + " -strict " + Settings.comboStrict.getSelectedItem() + " -hide_banner " + cmd.replace("PathToFFMPEG", PathToFFMPEG));									
-				process = processFFMPEG.start();
-			}		
-			
-			String line;
+				processFFMPEG = new ProcessBuilder("/bin/bash", "-c" , PathToFFMPEG + " " + command);
+			process = processFFMPEG.start();
 
-			if (cmd.contains("-hwaccels"))
+			String line;
+			InputStreamReader isr = new InputStreamReader(process.getInputStream());
+			BufferedReader br = new BufferedReader(isr);
+
+			hwaccels.append("auto" + System.lineSeparator());
+			while ((line = br.readLine()) != null)
 			{
-				InputStreamReader isr = new InputStreamReader(process.getInputStream());
-		        BufferedReader br = new BufferedReader(isr);
-		        
-		        hwaccels.append("auto" + System.lineSeparator());
-		        
-		        while ((line = br.readLine()) != null) 
-		        {				        	
-		        	
-		        	if (line.contains("Hardware acceleration methods") == false && line.equals("") == false && line != null)
-		        	{
-		        		hwaccels.append(line + System.lineSeparator());
-		        	}
-		        }
-		        
-		        hwaccels.append(language.getProperty("aucun"));				        
-		    }
-			else
-			{
-				BufferedReader input = new BufferedReader(new InputStreamReader(process.getErrorStream()));		
-				
-				while ((line = input.readLine()) != null)
-				{						
-					//Console.consoleFFMPEG.append(line + System.lineSeparator() );		
-															
-					//Errors
-					checkForErrors(line);																										
-				}	
-				
-				//Console.consoleFFMPEG.append(System.lineSeparator());
-			}					
-			process.waitFor();	
-							     																		
-		} catch (IOException io) {//Bug Linux							
+				if (line.contains("Hardware acceleration methods") == false && line.equals("") == false && line != null)
+				{
+					hwaccels.append(line + System.lineSeparator());
+				}
+			}
+			hwaccels.append(language.getProperty("aucun"));
+
+			process.waitFor();
+
+		} catch (IOException io) {//Bug Linux
 		} catch (InterruptedException e) {
 			error = true;
 		}
@@ -1104,7 +1080,58 @@ public static StringBuilder errorLog = new StringBuilder();
 			isRunning = false;
 		}
 	}
-	
+
+	public static boolean isSupportCodec(final String codec) {
+		error = false;
+		isRunning = true;
+
+		try {
+
+			String command = "-strict" + " " + Settings.comboStrict.getSelectedItem() + " -hide_banner";
+			if (codec.endsWith("_vulkan"))
+				//GPU 0 is always the integrated, GPU 1 is AMD or Nvidia or Intel which should be much faster
+				command += " -init_hw_device vulkan=gpu:" + (FFMPEG.GPUCount > 1 ? "1" : "0");
+			if (codec.endsWith("_vaapi"))
+				command += " -init_hw_device vaapi=hw:/dev/dri/renderD128";
+			command += " -f lavfi -i nullsrc";
+			if (codec.endsWith("_vulkan") || codec.endsWith("_vaapi"))
+				command += "=size=640x384";
+			command += " -frames:v 1 -c:v " + codec + " -b:v 5000k";
+			if (System.getProperty("os.name").contains("Windows") && codec.endsWith("_nvenc") && !codec.startsWith("av1_"))
+				command += " -b_ref_mode 0";
+			if (codec.endsWith("_vulkan") || codec.endsWith("_vaapi"))
+				command += " -vf format=nv12,hwupload";
+			else
+				command += " -s 640x360";
+			command += " -f null -";
+
+			ProcessBuilder processFFMPEG;
+			if (System.getProperty("os.name").contains("Windows"))
+				processFFMPEG = new ProcessBuilder('"' + PathToFFMPEG + '"' + " " + command);
+			else
+				processFFMPEG = new ProcessBuilder("/bin/bash", "-c" , '"' + PathToFFMPEG + '"' + " " + command);
+			process = processFFMPEG.start();
+
+			String line = null;
+			BufferedReader input = new BufferedReader(new InputStreamReader(process.getErrorStream()));
+			while ((line = input.readLine()) != null)
+			{
+				//Console.consoleFFMPEG.append(line + System.lineSeparator());
+
+				//Errors
+				checkForErrors(line);
+			}
+			process.waitFor();	
+		} catch (IOException io) {//Bug Linux
+		} catch (InterruptedException e) {
+			error = true;
+		}
+		finally {
+			isRunning = false;
+		}
+		return !error;
+	}
+
 	public static void checkCPUInfo() {
 		
 		if (System.getProperty("os.name").contains("Windows"))
