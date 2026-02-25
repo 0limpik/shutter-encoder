@@ -1261,12 +1261,17 @@ public class FunctionUtils extends Shutter {
 					if (filterComplex != "")
 						filterComplex += ",";
 					
-					if (caseColorspace.isSelected() && comboColorspace.getSelectedItem().toString().contains("10bits"))
-					{
-						filterComplex += "format=p010,hwupload";
+					String hwupload = ",hwupload";
+					if (comboAccel.getSelectedItem().toString() == "VAAPI" && comboFonctions.getSelectedItem().toString() == "AV1") {
+						hwupload = "";
 					}
+
+					if (caseColorspace.isSelected() && comboColorspace.getSelectedItem().toString().contains("10bits"))
+						filterComplex += "format=p010";
 					else
-						filterComplex += "format=nv12,hwupload";
+						filterComplex += "format=nv12";
+					
+					filterComplex += hwupload;
 				}
 				
 				break;
