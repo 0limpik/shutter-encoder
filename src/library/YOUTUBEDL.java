@@ -33,6 +33,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.StringJoiner;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -157,56 +160,50 @@ public static String format = "";
 			
 			outputFile = new File(lblDestination1.getText() + "/" + txtSubFolder.getText() + "/%(title)s.%(ext)s");
 		}
-        
-	    Console.consoleYOUTUBEDL.append(System.lineSeparator() + language.getProperty("command") + " " + format + " " + cmd + options + " --no-continue -o " + '"' + outputFile + '"' + System.lineSeparator());
 
-		runProcess = new Thread(new Runnable()  {
-			
+		List<String> commandParts = new ArrayList<String>();
+		commandParts.add(PathToYOUTUBEDL);
+		commandParts.add(format);
+		commandParts.add(cmd);
+		String opts[] = options.trim().split(" ");
+		for (int i = 0; i < opts.length; i++) {
+			commandParts.add(opts[i]);
+		}
+		commandParts.add("--no-continue");
+		commandParts.add("--ffmpeg-location");
+		commandParts.add("\"" + FFMPEG.PathToFFMPEG + "\"");
+		commandParts.add("--no-part");
+		commandParts.add("-o");
+		commandParts.add("\"" + outputFile + "\"");
+		String command = String.join(" ", commandParts);
+
+		Console.consoleYOUTUBEDL.append(System.lineSeparator() + language.getProperty("command") + " " + command + System.lineSeparator());
+
+		runProcess = new Thread(new Runnable() {
+
 			@Override
 			public void run() {
-				
-				try {					
+
+				try {
+					isRunning = true;
+
 					ProcessBuilder processYOUTUBEDL;
 					if (System.getProperty("os.name").contains("Windows"))
-					{
-						if (options != "")
-						{
-							String opts[] = options.split(" ");
-							if (opts.length == 3)
-								processYOUTUBEDL = new ProcessBuilder(PathToYOUTUBEDL, format, cmd, opts[1], opts[2], "--no-continue", "--no-part", "-o","" + '"' + outputFile +'"');
-							else if (opts.length == 5)
-								processYOUTUBEDL = new ProcessBuilder(PathToYOUTUBEDL, format, cmd, opts[1], opts[2], opts[3], opts[4], "--no-continue", "--no-part", "-o","" + '"' + outputFile +'"');
-							else
-								processYOUTUBEDL = new ProcessBuilder(PathToYOUTUBEDL, format, cmd, opts[1], opts[2], opts[3], opts[4], opts[5], opts[6], "--no-continue", "--no-part", "-o","" + '"' + outputFile +'"');
-						}
-						else
-							processYOUTUBEDL = new ProcessBuilder(PathToYOUTUBEDL, format, cmd, "--restrict-filenames", "--no-continue", "--no-part", "-o","" + '"' + outputFile +'"');
-					}
+						processYOUTUBEDL = new ProcessBuilder(commandParts);
 					else
-					{
-						String youtubedl;						
-						if (System.getProperty("os.name").contains("Mac"))
-						{							
-							youtubedl = "yt-dlp_macos";	
-						}
-						else
-							youtubedl = "yt-dlp_linux";
-						
-						processYOUTUBEDL = new ProcessBuilder("/bin/bash", "-c", PathToYOUTUBEDL + " " + format + " "+ cmd + options + " --restrict-filenames --no-continue --ffmpeg-location " + PathToYOUTUBEDL.replace(youtubedl, "ffmpeg") + " --no-part -o " + '"' + outputFile + '"');
-					}
-									
-					isRunning = true;	
+						processYOUTUBEDL = new ProcessBuilder("/bin/bash", "-c", command);
+
 					process = processYOUTUBEDL.start();
-			         
-			        InputStreamReader isr = new InputStreamReader(process.getInputStream());
-			        BufferedReader br = new BufferedReader(isr);
-			        BufferedReader ffmpegOutput = new BufferedReader(new InputStreamReader(process.getErrorStream()));
-			        			        
-			        String lineOutput;
-			        boolean readFFmpeg = false;
-			        		
-			        Console.consoleYOUTUBEDL.append(System.lineSeparator());
-			        
+
+					InputStreamReader isr = new InputStreamReader(process.getInputStream());
+					BufferedReader br = new BufferedReader(isr);
+					BufferedReader ffmpegOutput = new BufferedReader(new InputStreamReader(process.getErrorStream()));
+										
+					String lineOutput;
+					boolean readFFmpeg = false;
+
+					Console.consoleYOUTUBEDL.append(System.lineSeparator());
+
 					do {
 																		
 				        if (VideoWeb.caseTimecode.isSelected() && readFFmpeg)
