@@ -837,12 +837,13 @@ public class AdvancedFeatures extends Shutter {
 		}
 		
 		switch (comboFonctions.getSelectedItem().toString())
-		{	
-			case "H.265":	
-				
-				flags += " -tag:v hvc1";				
-				break;			
-				
+		{
+			case "H.265":
+				if (comboAccel.getSelectedItem().toString() != "VAAPI") {
+					flags += " -tag:v hvc1";
+				}
+				break;
+
 			case "H.264":
 			case "VP8":
 			case "VP9":
